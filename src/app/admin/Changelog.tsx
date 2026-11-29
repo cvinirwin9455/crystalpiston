@@ -3,9 +3,15 @@
 import { useState, useEffect } from "react";
 
 // Last time the changelog was updated — used for "new updates" badge
-export const CHANGELOG_LAST_UPDATED = "2026-11-27T17:22:00Z";
+export const CHANGELOG_LAST_UPDATED = "2026-11-29T17:06:00Z";
 
 const updates = [
+  {
+    date: "November 29, 2026",
+    items: [
+      { area: "Admin", text: "Fixed: The week of Dec 28 to Jan 3 could still be blocked as outside the plan when a plan is longer than a year (for example Jan 2026 to Jan 2027). Every week inside a plan now saves, whatever the plan length, and weeks outside the plan are still blocked." },
+    ],
+  },
   {
     date: "November 27, 2026",
     items: [

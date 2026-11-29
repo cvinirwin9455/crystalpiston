@@ -31,25 +31,36 @@ function localDate(year: number, month: number, day: number): Date {
 }
 
 /**
- * Resolve a week label to real start/end dates using the plan as the anchor: the year that
- * puts the week inside the plan wins; if no year does, the closest one to the plan wins
- * (so a week that really is outside the plan is still reported as outside).
+ * Resolve a week label to real start/end dates using the plan as the anchor. Each candidate
+ * year is scored by how much of the week falls OUTSIDE the plan, so a year that keeps the
+ * whole week inside wins (score 0). Overlapping the plan is not enough: with a plan of
+ * Jan 1, 2026 to Jan 16, 2027, "Dec 28 - Jan 3" overlaps in 2025 (its last 3 days) but only
+ * fits in 2026, and picking 2025 wrongly blocked the week. If no year fits, the closest one
+ * wins, so a week that really is outside the plan is still reported as outside. Ties (a plan
+ * longer than a year can fit the same label twice) go to the year nearest today.
+ *
+ * Weeks in the app always start on a Monday, so a year in which the start date is a Monday
+ * is preferred over every other year. That pins the year down: "Oct 20 - Oct 26" is the week
+ * of Monday Oct 20, 2025, not Tuesday Oct 20, 2026.
  */
-export function resolveWeekRangeNearPlan(label: string, planStart: Date, planEnd: Date): { start: Date; end: Date } | null {
+export function resolveWeekRangeNearPlan(label: string, planStart: Date, planEnd: Date, today: Date = new Date()): { start: Date; end: Date } | null {
   const parts = splitLabel(label)
   if (!parts) return null
-  let best: { start: Date; end: Date; distance: number } | null = null
+  let best: { start: Date; end: Date; notMonday: number; outside: number; fromToday: number } | null = null
   for (let year = planStart.getFullYear() - 1; year <= planEnd.getFullYear() + 1; year++) {
     const start = localDate(year, parts.start.month, parts.start.day)
     // A week that runs over New Year ("Dec 28 - Jan 3") ends in the following year.
     let end = localDate(year, parts.end.month, parts.end.day)
     if (end.getTime() < start.getTime()) end = localDate(year + 1, parts.end.month, parts.end.day)
-    const distance = end.getTime() < planStart.getTime()
-      ? planStart.getTime() - end.getTime()
-      : start.getTime() > planEnd.getTime()
-        ? start.getTime() - planEnd.getTime()
-        : 0
-    if (!best || distance < best.distance) best = { start, end, distance }
+    // How much of the week sticks out before the plan starts or after it ends (0 = fits).
+    const outside = Math.max(0, planStart.getTime() - start.getTime()) + Math.max(0, end.getTime() - planEnd.getTime())
+    const fromToday = Math.abs(start.getTime() - today.getTime())
+    const notMonday = start.getDay() === 1 ? 0 : 1
+    const better = !best
+      || notMonday < best.notMonday
+      || (notMonday === best.notMonday && (outside < best.outside
+        || (outside === best.outside && fromToday < best.fromToday)))
+    if (better) best = { start, end, notMonday, outside, fromToday }
   }
   return best ? { start: best.start, end: best.end } : null
 }
@@ -58,11 +69,15 @@ export function resolveWeekRangeNearPlan(label: string, planStart: Date, planEnd
 export function weekStartNearest(label: string, reference: Date = new Date()): Date | null {
   const parts = splitLabel(label)
   if (!parts) return null
-  let best: { date: Date; distance: number } | null = null
+  // Prefer a year in which the date is a Monday (weeks start on Mondays), then the nearest.
+  let best: { date: Date; notMonday: number; distance: number } | null = null
   for (let year = reference.getFullYear() - 1; year <= reference.getFullYear() + 1; year++) {
     const date = localDate(year, parts.start.month, parts.start.day)
     const distance = Math.abs(date.getTime() - reference.getTime())
-    if (!best || distance < best.distance) best = { date, distance }
+    const notMonday = date.getDay() === 1 ? 0 : 1
+    if (!best || notMonday < best.notMonday || (notMonday === best.notMonday && distance < best.distance)) {
+      best = { date, notMonday, distance }
+    }
   }
   return best ? best.date : null
 }
