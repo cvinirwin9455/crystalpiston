@@ -365,6 +365,8 @@ export async function POST(request: Request) {
       coachName: signup.full_name,
       confirmationUrl,
       brand: 'first-mile',
+      // Beta coach: replies to this email go to the Super Admin Inbox.
+      replyToSuperAdmin: true,
     })
 
     if (!emailSent) {
@@ -461,6 +463,8 @@ export async function POST(request: Request) {
       coachName: signup.full_name,
       confirmationUrl,
       brand: getBrandFromDomain(org?.domain),
+      // Beta coach: replies to this email go to the Super Admin Inbox.
+      replyToSuperAdmin: true,
     })
 
     return NextResponse.json({

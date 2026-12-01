@@ -54,6 +54,10 @@ export function getBrandFromDomain(domain: string | null | undefined): Brand {
 // a way to reach a real inbox.
 const REPLY_TO_EMAIL = process.env.REPLY_TO_EMAIL || 'hello@firstmilecoach.com'
 
+// Replies to this address are received by Resend and delivered to the Super Admin Inbox
+// (webhook /api/webhooks/resend-inbound). Same address the "Message a coach" emails use.
+const SUPER_ADMIN_INBOX_REPLY_TO = 'hello@reply.firstmilecoach.com'
+
 interface SendInviteEmailParams {
   to: string
   subject: string
@@ -61,6 +65,7 @@ interface SendInviteEmailParams {
   text: string
   senderName: string
   senderEmail: string
+  replyTo?: string
 }
 
 // Build a valid RFC 5322 "From" value. A display name containing special
@@ -75,7 +80,7 @@ function formatFrom(senderName: string, senderEmail: string): string {
   return name ? `${name} <${senderEmail}>` : senderEmail
 }
 
-async function sendInviteEmail({ to, subject, html, text, senderName, senderEmail }: SendInviteEmailParams): Promise<boolean> {
+async function sendInviteEmail({ to, subject, html, text, senderName, senderEmail, replyTo }: SendInviteEmailParams): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {
     console.error('RESEND_API_KEY not configured')
@@ -92,7 +97,7 @@ async function sendInviteEmail({ to, subject, html, text, senderName, senderEmai
       body: JSON.stringify({
         from: formatFrom(senderName, senderEmail),
         to: [to],
-        reply_to: REPLY_TO_EMAIL,
+        reply_to: replyTo || REPLY_TO_EMAIL,
         subject,
         html,
         // A plain-text alternative alongside the HTML improves spam scoring at
@@ -140,11 +145,15 @@ export async function sendCoachInviteEmail(params: {
   coachName: string
   confirmationUrl: string
   brand?: Brand
+  // Beta coaches activated by a super admin: replies go to the Super Admin Inbox and the
+  // email says so. Coaches invited onto a team by an account coach leave this off.
+  replyToSuperAdmin?: boolean
 }): Promise<boolean> {
-  const { to, coachName, confirmationUrl, brand = 'first-mile' } = params
+  const { to, coachName, confirmationUrl, brand = 'first-mile', replyToSuperAdmin = false } = params
   const firstName = coachName.split(' ')[0]
   const assets = getBrandAssets(brand)
   const forgotUrl = forgotPasswordUrl(confirmationUrl)
+  const replyToInbox = replyToSuperAdmin
 
   const subject = `Welcome to ${assets.name}, ${firstName}!`
   const html = `<!DOCTYPE html>
@@ -185,6 +194,7 @@ export async function sendCoachInviteEmail(params: {
                 <tr><td style="padding: 6px 0; font-size: 14px; color: #555b5e;">&#10003; &nbsp;Build and assign training plans</td></tr>
                 <tr><td style="padding: 6px 0; font-size: 14px; color: #555b5e;">&#10003; &nbsp;Track progress and communicate in one place</td></tr>
               </table>
+              ${replyToInbox ? `<p style="margin: 0 0 20px; font-size: 14px; color: #555b5e; line-height: 1.6;"><strong>Questions, or need a hand getting set up?</strong> Just reply to this email. It comes straight to Curtis, the founder, and he'll get back to you.</p>` : ''}
               <p style="margin: 0; font-size: 13px; color: #9e9e9e; line-height: 1.6;">
                 If you didn't expect this email, you can safely ignore it.
               </p>
@@ -214,7 +224,9 @@ Link expired? Go to ${forgotUrl}, enter ${to}, and we'll email you a fresh link 
 
 Once you're in, you'll be able to invite and manage clients, build and assign training plans, and track progress and communicate in one place.
 
-If you didn't expect this email, you can safely ignore it.
+${replyToInbox ? `Questions, or need a hand getting set up? Just reply to this email. It comes straight to Curtis, the founder, and he'll get back to you.
+
+` : ''}If you didn't expect this email, you can safely ignore it.
 
 ${assets.name}`
 
@@ -225,6 +237,7 @@ ${assets.name}`
     text,
     senderName: assets.senderName,
     senderEmail: assets.senderEmail,
+    replyTo: replyToInbox ? SUPER_ADMIN_INBOX_REPLY_TO : undefined,
   })
 }
 
