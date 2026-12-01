@@ -119,7 +119,7 @@ async function sendInviteEmail({ to, subject, html, text, senderName, senderEmai
  */
 // How long a set-up link stays valid. This mirrors the Supabase setting
 // Authentication > Providers > Email > "Email OTP Expiration" and must be kept in step with it.
-export const INVITE_LINK_VALID_FOR = '__CONFIRM__'
+export const INVITE_LINK_VALID_FOR = '1 hour'
 
 // Escape text for HTML (email addresses can contain characters such as + and &).
 function esc(text: string): string {
