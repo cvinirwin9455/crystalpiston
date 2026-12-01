@@ -118,8 +118,8 @@ async function sendInviteEmail({ to, subject, html, text, senderName, senderEmai
  * Send invite email to a new COACH
  */
 // How long a set-up link stays valid. This mirrors the Supabase setting
-// Authentication > Providers > Email > "Email OTP Expiration" and must be kept in step with it.
-export const INVITE_LINK_VALID_FOR = '1 hour'
+// Authentication > Providers > Email > "Email OTP Expiration" (86400 seconds = 24 hours) and must be kept in step with it.
+export const INVITE_LINK_VALID_FOR = '24 hours'
 
 // Escape text for HTML (email addresses can contain characters such as + and &).
 function esc(text: string): string {

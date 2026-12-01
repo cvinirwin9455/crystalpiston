@@ -9,8 +9,8 @@ const updates = [
   {
     date: "December 1, 2026",
     items: [
-      { area: "Admin", text: "Improved: The welcome email for new coaches now says clearly that the set-up link works once and expires 1 hour after it is sent. It also explains what to do if it has expired: go to the Forgot password page and enter your email to get a fresh link straight away, without needing to ask for a new invite." },
-      { area: "Client", text: "Improved: When your coach sets up your account, the email now says clearly that the link expires 1 hour after it is sent, and how to get a fresh link from the Forgot password page if it has expired." },
+      { area: "Admin", text: "Improved: The welcome email for new coaches now says clearly that the set-up link works once and expires 24 hours after it is sent. It also explains what to do if it has expired: go to the Forgot password page and enter your email to get a fresh link straight away, without needing to ask for a new invite." },
+      { area: "Client", text: "Improved: When your coach sets up your account, the email now says clearly that the link expires 24 hours after it is sent, and how to get a fresh link from the Forgot password page if it has expired." },
     ],
   },
   {
