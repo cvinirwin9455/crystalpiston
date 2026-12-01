@@ -117,6 +117,24 @@ async function sendInviteEmail({ to, subject, html, text, senderName, senderEmai
 /**
  * Send invite email to a new COACH
  */
+// How long a set-up link stays valid. This mirrors the Supabase setting
+// Authentication > Providers > Email > "Email OTP Expiration" (86400 seconds = 24 hours) and must be kept in step with it.
+export const INVITE_LINK_VALID_FOR = '24 hours'
+
+// Escape text for HTML (email addresses can contain characters such as + and &).
+function esc(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+// The "Forgot password" page on the same site the link points at (staging links stay on staging).
+function forgotPasswordUrl(confirmationUrl: string): string {
+  try {
+    return `${new URL(confirmationUrl).origin}/forgot-password`
+  } catch {
+    return 'https://www.firstmilecoach.com/forgot-password'
+  }
+}
+
 export async function sendCoachInviteEmail(params: {
   to: string
   coachName: string
@@ -126,6 +144,7 @@ export async function sendCoachInviteEmail(params: {
   const { to, coachName, confirmationUrl, brand = 'first-mile' } = params
   const firstName = coachName.split(' ')[0]
   const assets = getBrandAssets(brand)
+  const forgotUrl = forgotPasswordUrl(confirmationUrl)
 
   const subject = `Welcome to ${assets.name}, ${firstName}!`
   const html = `<!DOCTYPE html>
@@ -149,6 +168,14 @@ export async function sendCoachInviteEmail(params: {
                 <tr>
                   <td align="center" style="border-radius: 50px; background: ${assets.buttonColor};">
                     <a href="${confirmationUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 16px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 50px;">SET UP YOUR ACCOUNT</a>
+                  </td>
+                </tr>
+              </table>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px;">
+                <tr>
+                  <td style="padding: 14px 16px; font-size: 14px; color: #7c2d12; line-height: 1.6;">
+                    <strong>Please set up your account within ${INVITE_LINK_VALID_FOR}.</strong> For your security, this link works only once and expires ${INVITE_LINK_VALID_FOR} after this email was sent.<br /><br />
+                    Link expired? No problem. Go to <a href="${forgotUrl}" target="_blank" style="color: #c2410c;">${forgotUrl.replace(/^https?:\/\//, '')}</a>, enter <strong>${esc(to)}</strong>, and we'll email you a fresh link straight away.
                   </td>
                 </tr>
               </table>
@@ -181,6 +208,10 @@ Your coach account is ready. Set your password and start managing your clients h
 
 ${confirmationUrl}
 
+Please set up your account within ${INVITE_LINK_VALID_FOR}. For your security, this link works only once and expires ${INVITE_LINK_VALID_FOR} after this email was sent.
+
+Link expired? Go to ${forgotUrl}, enter ${to}, and we'll email you a fresh link straight away.
+
 Once you're in, you'll be able to invite and manage clients, build and assign training plans, and track progress and communicate in one place.
 
 If you didn't expect this email, you can safely ignore it.
@@ -210,6 +241,7 @@ export async function sendClientInviteEmail(params: {
   const { to, clientName, coachName, confirmationUrl, brand = 'first-mile' } = params
   const firstName = clientName.split(' ')[0]
   const assets = getBrandAssets(brand)
+  const forgotUrl = forgotPasswordUrl(confirmationUrl)
 
   const subject = `${coachName} has set up your training account!`
   const html = `<!DOCTYPE html>
@@ -233,6 +265,14 @@ export async function sendClientInviteEmail(params: {
                 <tr>
                   <td align="center" style="border-radius: 50px; background: ${assets.buttonColor};">
                     <a href="${confirmationUrl}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 16px; font-weight: 700; color: #ffffff; text-decoration: none; border-radius: 50px;">SET UP YOUR ACCOUNT</a>
+                  </td>
+                </tr>
+              </table>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px;">
+                <tr>
+                  <td style="padding: 14px 16px; font-size: 14px; color: #7c2d12; line-height: 1.6;">
+                    <strong>Please set your password within ${INVITE_LINK_VALID_FOR}.</strong> For your security, this link works only once and expires ${INVITE_LINK_VALID_FOR} after this email was sent.<br /><br />
+                    Link expired? No problem. Go to <a href="${forgotUrl}" target="_blank" style="color: #c2410c;">${forgotUrl.replace(/^https?:\/\//, '')}</a>, enter <strong>${esc(to)}</strong>, and we'll email you a fresh link straight away.
                   </td>
                 </tr>
               </table>
@@ -264,6 +304,10 @@ export async function sendClientInviteEmail(params: {
 ${coachName} has set up your training account. Set your password and access your training dashboard here:
 
 ${confirmationUrl}
+
+Please set your password within ${INVITE_LINK_VALID_FOR}. For your security, this link works only once and expires ${INVITE_LINK_VALID_FOR} after this email was sent.
+
+Link expired? Go to ${forgotUrl}, enter ${to}, and we'll email you a fresh link straight away.
 
 Once you've set your password, you'll be able to view your weekly training plan, log your workouts and track progress, and message ${coachName} directly.
 
