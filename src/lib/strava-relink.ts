@@ -2,7 +2,7 @@
 // Called when Crystal publishes a week — finds activities that were imported
 // before the week existed and links them now.
 
-import { findBestMatch } from '@/lib/strava-matching'
+import { findBestMatch, hasTimedSegments } from '@/lib/strava-matching'
 import type { MatchCandidate } from '@/lib/strava-matching'
 
 interface RelinkResult {
@@ -51,7 +51,7 @@ export async function relinkOrphanedStravaActivities(
   // Get programmed workouts for this week (for matching)
   const { data: programmedWorkouts } = await adminClient
     .from('workouts')
-    .select('id, day, type, training_type, title, miles')
+    .select('id, day, type, training_type, title, miles, structure')
     .eq('week_id', weekId)
 
   // Get existing workout logs (to know which are already completed)
@@ -89,6 +89,7 @@ export async function relinkOrphanedStravaActivities(
         workoutType: w.type,
         trainingType: w.training_type || null,
         miles: w.miles ? parseFloat(w.miles) : null,
+        distanceIsMinimum: hasTimedSegments(w.structure),
         title: w.title || null,
         completed: completedIds.includes(w.id),
       }))

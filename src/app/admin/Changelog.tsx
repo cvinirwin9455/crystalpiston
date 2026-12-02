@@ -3,9 +3,17 @@
 import { useState, useEffect } from "react";
 
 // Last time the changelog was updated — used for "new updates" badge
-export const CHANGELOG_LAST_UPDATED = "2026-12-01T19:33:00Z";
+export const CHANGELOG_LAST_UPDATED = "2026-12-02T17:36:00Z";
 
 const updates = [
+  {
+    date: "December 2, 2026",
+    items: [
+      { area: "Client", text: "Fixed: A Strava run for a workout with timed intervals (for example 4 x 4 minutes) could show up as an Extra instead of matching your planned workout, because the timed parts were not counted as distance. Those runs now match the planned workout, or ask you to confirm it when it is less clear." },
+      { area: "Client", text: "Fixed: Renaming an activity on Strava no longer unlinks it from the workout it was matched to." },
+      { area: "Admin", text: "Fixed: Your clients' Strava runs for workouts with timed intervals now match the planned workout instead of appearing as an Extra. Renaming an activity on Strava also no longer unlinks it from the workout." },
+    ],
+  },
   {
     date: "December 1, 2026",
     items: [

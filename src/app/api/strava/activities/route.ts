@@ -11,7 +11,7 @@ import {
   secondsToDuration,
   getVerifyToken,
 } from '@/lib/strava'
-import { findBestMatch } from '@/lib/strava-matching'
+import { findBestMatch, hasTimedSegments } from '@/lib/strava-matching'
 import type { MatchCandidate } from '@/lib/strava-matching'
 
 // POST /api/strava/activities - Process a Strava activity (called from webhook handler)
@@ -175,6 +175,7 @@ export async function POST(request: Request) {
               workoutType: w.type,
               trainingType: w.training_type || null,
               miles: getWorkoutDistanceInMiles(w),
+              distanceIsMinimum: hasTimedSegments((w as any).structure),
               title: w.title || null,
               completed: completedIds.includes(w.id),
             })),
@@ -187,6 +188,7 @@ export async function POST(request: Request) {
               workoutType: w.type,
               trainingType: w.training_type || null,
               miles: getWorkoutDistanceInMiles(w),
+              distanceIsMinimum: hasTimedSegments((w as any).structure),
               title: w.notes || null,
               completed: false,
             })),
@@ -239,9 +241,19 @@ export async function POST(request: Request) {
     }
 
     if (existing) {
+      // An "update" event (e.g. the athlete renamed the activity on Strava) refreshes the
+      // activity's details only. The match decision already made (matched to a workout,
+      // kept as an extra, dismissed) is kept: re-matching here found the matched workout
+      // already complete, wrote "pending" and cleared the link.
+      const {
+        match_status: _matchStatus,
+        matched_workout_id: _matchedWorkoutId,
+        matched_client_workout_id: _matchedClientWorkoutId,
+        ...detailsOnly
+      } = activityData
       await adminClient
         .from('strava_activities')
-        .update(activityData)
+        .update(detailsOnly)
         .eq('id', existing.id)
     } else {
       const { data: newActivity, error: insertError } = await adminClient
