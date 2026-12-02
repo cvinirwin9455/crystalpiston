@@ -10,7 +10,7 @@ import {
   secondsToDuration,
   STRAVA_API_BASE,
 } from '@/lib/strava'
-import { findBestMatch } from '@/lib/strava-matching'
+import { findBestMatch, hasTimedSegments } from '@/lib/strava-matching'
 import type { MatchCandidate } from '@/lib/strava-matching'
 import type { StravaActivity } from '@/lib/strava'
 
@@ -272,6 +272,7 @@ export async function POST(request: Request) {
                 workoutType: w.type,
                 trainingType: w.training_type || null,
                 miles: getWorkoutDistanceInMiles(w),
+                distanceIsMinimum: hasTimedSegments((w as any).structure),
                 title: w.title || null,
                 completed: matchCompletedIds.includes(w.id),
               })),
@@ -285,6 +286,7 @@ export async function POST(request: Request) {
                 workoutType: w.type,
                 trainingType: w.training_type || null,
                 miles: getWorkoutDistanceInMiles(w),
+                distanceIsMinimum: hasTimedSegments((w as any).structure),
                 title: w.notes || null,
                 completed: false,
               })),
@@ -357,6 +359,7 @@ export async function POST(request: Request) {
             workoutType: w.type,
             trainingType: w.training_type || null,
             miles: getWorkoutDistanceInMiles(w),
+            distanceIsMinimum: hasTimedSegments((w as any).structure),
             title: w.title || null,
             completed: completedIds.includes(w.id),
           })),
@@ -370,6 +373,7 @@ export async function POST(request: Request) {
             workoutType: w.type,
             trainingType: w.training_type || null,
             miles: getWorkoutDistanceInMiles(w),
+            distanceIsMinimum: hasTimedSegments((w as any).structure),
             title: w.notes || null,
             completed: false,
           })),

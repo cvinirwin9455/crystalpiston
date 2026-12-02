@@ -10,6 +10,21 @@ export interface MatchCandidate {
   miles: number | null;
   title: string | null;
   completed: boolean;
+  // True when part of the programmed workout is set by time (e.g. "4 x 4min w/ 1.5min jog").
+  // Those minutes add no distance, so `miles` is only the minimum the athlete will cover.
+  distanceIsMinimum?: boolean;
+}
+
+// Does a programmed workout structure have any part measured by time rather than distance?
+export function hasTimedSegments(structure: any): boolean {
+  if (!structure || typeof structure !== 'object') return false;
+  const isTimed = (seg: any) => !!seg && seg.type === 'time' && String(seg.value ?? '').trim() !== '' && Number(seg.value) > 0;
+  if (isTimed(structure.warmUp) || isTimed(structure.coolDown)) return true;
+  for (const block of Array.isArray(structure.blocks) ? structure.blocks : []) {
+    if (isTimed(block?.work)) return true;
+    if (block?.recoveryEnabled !== false && isTimed(block?.recovery)) return true;
+  }
+  return false;
 }
 
 export interface MatchResult {
@@ -63,26 +78,33 @@ export function findBestMatch(
     // 2. Distance match — up to 30 points
     if (candidate.miles && stravaMiles > 0) {
       const distanceRatio = Math.min(stravaMiles, candidate.miles) / Math.max(stravaMiles, candidate.miles);
-      // For distance-based types, a wildly wrong distance DISQUALIFIES the match.
-      // A programmed 10mi run should never match a 0.1mi (or 30mi) activity just
-      // because the type lines up. Require the distances to be at least roughly
-      // comparable (within ~2x) before a distance-type candidate is considered.
-      if (distanceTypes.includes(stravaType) && distanceRatio < 0.5) {
-        reasons.push(`Distance too different (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi) — skipping`);
-        continue;
-      }
-      if (distanceRatio >= 0.8) {
-        // Within 20% — strong match
-        score += 30;
-        reasons.push(`Distance close (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
-      } else if (distanceRatio >= 0.6) {
-        // Within 40% — moderate match
+      // A plan with timed parts only fixes a minimum distance, so running further than it
+      // is expected, not a mismatch. (Shorter runs are still compared normally below.)
+      if (candidate.distanceIsMinimum && stravaMiles >= candidate.miles) {
         score += 15;
-        reasons.push(`Distance somewhat close (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
+        reasons.push(`Distance at least the programmed minimum (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)}+ mi, plan has timed parts)`);
       } else {
-        // Far off (but still within the 0.5 floor for distance types) — weak signal
-        score += 5;
-        reasons.push(`Distance differs (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
+        // For distance-based types, a wildly wrong distance DISQUALIFIES the match.
+        // A programmed 10mi run should never match a 0.1mi (or 30mi) activity just
+        // because the type lines up. Require the distances to be at least roughly
+        // comparable (within ~2x) before a distance-type candidate is considered.
+        if (distanceTypes.includes(stravaType) && distanceRatio < 0.5) {
+          reasons.push(`Distance too different (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi) — skipping`);
+          continue;
+        }
+        if (distanceRatio >= 0.8) {
+          // Within 20% — strong match
+          score += 30;
+          reasons.push(`Distance close (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
+        } else if (distanceRatio >= 0.6) {
+          // Within 40% — moderate match
+          score += 15;
+          reasons.push(`Distance somewhat close (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
+        } else {
+          // Far off (but still within the 0.5 floor for distance types) — weak signal
+          score += 5;
+          reasons.push(`Distance differs (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)} mi)`);
+        }
       }
     } else if (!candidate.miles && stravaMiles > 0) {
       // No programmed miles (e.g. cross training) but Strava has distance

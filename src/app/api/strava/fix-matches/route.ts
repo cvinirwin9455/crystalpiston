@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
-import { findBestMatch } from '@/lib/strava-matching'
+import { findBestMatch, hasTimedSegments } from '@/lib/strava-matching'
 import type { MatchCandidate } from '@/lib/strava-matching'
 import { hasCoachAccess } from '@/lib/roles'
 import { getWorkoutDistanceInMiles } from '@/lib/workout-distance'
@@ -104,6 +104,7 @@ export async function POST(request: Request) {
           workoutType: w.type,
           trainingType: w.training_type || null,
           miles: getWorkoutDistanceInMiles(w),
+          distanceIsMinimum: hasTimedSegments((w as any).structure),
           title: w.title || null,
           completed: completedIds.includes(w.id),
         }))
