@@ -3,9 +3,17 @@
 import { useState, useEffect } from "react";
 
 // Last time the changelog was updated — used for "new updates" badge
-export const CHANGELOG_LAST_UPDATED = "2026-12-02T17:36:00Z";
+export const CHANGELOG_LAST_UPDATED = "2026-12-26T20:25:00Z";
 
 const updates = [
+  {
+    date: "December 26, 2026",
+    items: [
+      { area: "Admin", text: "Fixed: 'Add workout to <day>' in Edit Week now works. Before, clicking it on a day that already had a workout appeared to do nothing (it quietly added a hidden rest entry), and on a rest day it just added another Rest. So adding a double workout, such as a run plus a video workout, replaced the existing workout instead. Now a new blank workout card appears on that day, you choose its type and fill it in, and it is saved when you click Save Changes. Discard throws it away, and nothing reaches your client until you save." },
+      { area: "Admin", text: "NEW: Each workout in Edit Week has a Remove button. The workout is crossed out and removed when you click Save Changes, and Undo brings it back. Workouts that are already completed, matched to a Strava activity, or on an in-person session day cannot be removed here." },
+      { area: "Admin", text: "Fixed: Adding a workout in Edit Week no longer discards other changes you had made but not yet saved." },
+    ],
+  },
   {
     date: "December 2, 2026",
     items: [
