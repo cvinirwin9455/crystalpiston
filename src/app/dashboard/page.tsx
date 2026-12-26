@@ -2299,8 +2299,9 @@ export default function DashboardPage() {
                             {cw.trainingType && <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${getTrainingTypeBadge(cw.trainingType)}`}>{getTrainingTypeLabel(cw.trainingType)}</span>}
                           </div>
                           {cw.activityName && <p className="text-white text-sm font-medium">{cw.activityName}</p>}
-                          {(cw.averagePace || cw.duration || cw.avgHeartrate) && (
+                          {(cw.miles || cw.averagePace || cw.duration || cw.avgHeartrate) && (
                             <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                              {cw.miles != null && Number(cw.miles) > 0 && <span className="text-gray-400 text-xs">Distance: <span className="text-white">{convertDist(Number(cw.miles), getWorkoutUnit(cw.id), 'mi')} {distUnitShort}</span></span>}
                               {cw.duration && <span className="text-gray-400 text-xs">Duration: <span className="text-white">{cw.duration}</span></span>}
                               {cw.averagePace && <span className="text-gray-400 text-xs">Pace: <span className="text-white">{convertPace(cw.averagePace)}</span></span>}
                               {cw.avgHeartrate && <span className="text-gray-400 text-xs">Avg HR: <span className="text-red-400">{cw.avgHeartrate} bpm</span></span>}
@@ -2652,8 +2653,9 @@ export default function DashboardPage() {
                                       {scw.trainingType && <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${getTrainingTypeBadge(scw.trainingType)}`}>{getTrainingTypeLabel(scw.trainingType)}</span>}
                                     </div>
                                     {scw.activityName && <p className="text-white text-sm font-medium">{scw.activityName}</p>}
-                                    {(scw.averagePace || scw.duration || scw.avgHeartrate) && (
+                                    {(scw.miles || scw.averagePace || scw.duration || scw.avgHeartrate) && (
                                       <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                                        {scw.miles != null && Number(scw.miles) > 0 && <span className="text-gray-400 text-xs">Distance: <span className="text-white">{convertDist(Number(scw.miles), getWorkoutUnit(scw.id), 'mi')} {distUnitShort}</span></span>}
                                         {scw.duration && <span className="text-gray-400 text-xs">Duration: <span className="text-white">{scw.duration}</span></span>}
                                         {scw.averagePace && <span className="text-gray-400 text-xs">Pace: <span className="text-white">{convertPace(scw.averagePace)}</span></span>}
                                         {scw.avgHeartrate && <span className="text-gray-400 text-xs">Avg HR: <span className="text-red-400">{scw.avgHeartrate} bpm</span></span>}

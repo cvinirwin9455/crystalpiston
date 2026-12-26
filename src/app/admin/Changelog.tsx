@@ -3,9 +3,17 @@
 import { useState, useEffect } from "react";
 
 // Last time the changelog was updated — used for "new updates" badge
-export const CHANGELOG_LAST_UPDATED = "2026-12-02T17:36:00Z";
+export const CHANGELOG_LAST_UPDATED = "2026-12-26T20:31:00Z";
 
 const updates = [
+  {
+    date: "December 26, 2026",
+    items: [
+      { area: "Client", text: "Fixed: A Strava run that the app thought might be your planned workout showed the run's name on the workout but none of its data, and there was no way to confirm it, so you had to type your distance and pace by hand. Now the run appears under the workout with a 'Yes, this is the same workout' button and shows its distance, and the workout is only marked as synced once the match is confirmed." },
+      { area: "Client", text: "Improved: For workouts with timed intervals (for example 4 x 4 minutes), a Strava run at least as long as the planned minimum distance now completes the workout automatically with your distance, pace and heart rate, when it is the only run planned that day. Runs flagged as a Workout on Strava are recognised as speed sessions." },
+      { area: "Admin", text: "Fixed: Your clients' Strava runs for timed-interval workouts now sync their distance, pace and heart rate onto the planned workout instead of leaving it empty with only the run's name." },
+    ],
+  },
   {
     date: "December 2, 2026",
     items: [

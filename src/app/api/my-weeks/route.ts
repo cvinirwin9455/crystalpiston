@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { secondsToMilePace } from '@/lib/strava'
+import { stravaLinkCountsAsMatch } from '@/lib/strava-matching'
 import { getWorkoutDistanceForDisplay, getWorkoutDistanceUnitForDisplay, getWorkoutStructureForDisplay } from '@/lib/workout-distance'
 
 // Parse a week date_range ("Aug 25 - Aug 31") into a Monday Date
@@ -152,7 +153,7 @@ export async function GET() {
       // Both 'matched' (live auto-match) and 'suggested' (linked at week-publish) mean this
       // Strava run represents this programmed workout — dedupe the standalone strava card
       // against it. (The suggestion card is emitted separately below and is unaffected.)
-      if ((sa.match_status === 'matched' || sa.match_status === 'suggested') && sa.matched_workout_id) {
+      if (stravaLinkCountsAsMatch(sa, !!sa.matched_workout_id && logsByWorkoutId.has(sa.matched_workout_id))) {
         stravaMatchedWorkoutIds.add(sa.matched_workout_id)
         stravaMatchedActivityIds.add(sa.id)
         if (sa.activity_name) {
