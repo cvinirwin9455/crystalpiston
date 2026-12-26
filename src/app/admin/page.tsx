@@ -4423,17 +4423,18 @@ export default function AdminPage() {
                         /* EDIT MODE - full workout editing */
                         <div className="space-y-2">
                           {/* Move this workout to another day (applied when the coach clicks Save Changes). */}
-                          {(editedWorkouts[w.id]?.type || w.type) !== 'rest' && !(w as any).isNew && (() => {
+                          {(editedWorkouts[w.id]?.type || w.type) !== 'rest' && (() => {
                             const shownDay = editedWorkouts[w.id]?.day || w.day;
                             const movedFrom = shownDay !== w.day ? w.day : null;
                             // Where it was saved is what the server checks, so judge the move from the SAVED day.
-                            const lockedReason = workoutMoveLockedReason(w);
+                            // A card that has not been saved yet has no Strava match or session to protect.
+                            const lockedReason = (w as any).isNew ? null : workoutMoveLockedReason(w);
                             const pickerOpen = movingWorkoutId === w.id;
                             return (
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap">
                                   {/* Desktop: drag this grip onto another day. Phones/keyboards: use the button. */}
-                                  <DragHandle workoutId={w.id} workoutType="programmed" day={shownDay} title={w.title || w.trainingType || w.type} disabled={!!lockedReason} />
+                                  {!(w as any).isNew && <DragHandle workoutId={w.id} workoutType="programmed" day={shownDay} title={w.title || w.trainingType || w.type} disabled={!!lockedReason} />}
                                   <button
                                     type="button"
                                     onClick={() => !lockedReason && setMovingWorkoutId(pickerOpen ? null : w.id)}
