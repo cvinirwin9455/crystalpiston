@@ -132,23 +132,18 @@ export async function relinkOrphanedStravaActivities(
       .eq('user_id', userId)
       .single()
 
-    if (suggestedMatchId) {
-      // The activity matched a programmed workout — it will show as that workout's
-      // completed entry (with backfilled metrics). Do NOT keep a standalone strava
-      // client_workouts row, or the day would show the run twice. Mirrors the
-      // live-import auto-match path which skips creating a client_workouts row.
-      if (existingCw) {
-        await adminClient.from('client_workouts').delete().eq('id', existingCw.id)
-      }
-    } else if (existingCw) {
-      // No match — keep the standalone entry, just attach it to the week.
+    // A suggestion is still a question ("is this your workout?"). Keep its card so the athlete
+    // can answer it. The week view hides the card once the workout is logged, so it never shows
+    // twice. (Deleting it here left a suggestion that nobody could see or confirm.)
+    if (existingCw) {
+      // Keep the standalone entry, just attach it to the week.
       await adminClient
         .from('client_workouts')
         .update({ week_id: weekId })
         .eq('id', existingCw.id)
     } else {
-      // No match and no existing entry — create a standalone strava entry so the
-      // unmatched run is still visible for the coach/client to review.
+      // No existing entry — create a standalone strava entry so the run is still visible
+      // for the coach/client to review (or, for a suggestion, to confirm).
       await adminClient
         .from('client_workouts')
         .insert({

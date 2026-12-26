@@ -81,7 +81,10 @@ export function findBestMatch(
       // A plan with timed parts only fixes a minimum distance, so running further than it
       // is expected, not a mismatch. (Shorter runs are still compared normally below.)
       if (candidate.distanceIsMinimum && stravaMiles >= candidate.miles) {
-        score += 15;
+        // Worth as much as a close distance match: for a workout with timed parts, running at
+        // least the minimum is exactly what a correct run looks like, so a single run on the
+        // day completes it (65 points was only a suggestion that nobody could act on).
+        score += 25;
         reasons.push(`Distance at least the programmed minimum (${stravaMiles.toFixed(1)} vs ${candidate.miles.toFixed(1)}+ mi, plan has timed parts)`);
       } else {
         // For distance-based types, a wildly wrong distance DISQUALIFIES the match.
@@ -167,6 +170,21 @@ export function findBestMatch(
   };
 }
 
+// Does this Strava link stand in for a finished workout when the week is shown?
+//  - 'matched' always does.
+//  - 'suggested' is only a question ("is this your workout?"). It counts only once the
+//    workout has been logged anyway (the athlete completed it by hand). Until then the run
+//    must stay visible so the athlete can answer the question, and the workout must not be
+//    shown as synced with Strava.
+export function stravaLinkCountsAsMatch(
+  sa: { match_status?: string | null; matched_workout_id?: string | null },
+  workoutHasLog: boolean
+): boolean {
+  if (!sa.matched_workout_id) return false;
+  if (sa.match_status === 'matched') return true;
+  return sa.match_status === 'suggested' && workoutHasLog;
+}
+
 // Check if Strava type matches our workout type
 function isSameWorkoutType(stravaType: string, candidateType: string): boolean {
   // Direct match
@@ -188,7 +206,8 @@ function isSameWorkoutType(stravaType: string, candidateType: string): boolean {
 // Check if training types are related (not exact match but close)
 function isRelatedTrainingType(a: string, b: string): boolean {
   const easyTypes = ['Easy', 'Recovery', 'LongRun'];
-  const speedTypes = ['Tempo', 'Threshold', 'RacePace', 'ClosePace', 'SpeedRoad', 'SpeedTrack', 'Fartlek', 'TimeTrial'];
+  // 'Intervals' is what a run flagged as a "Workout" on Strava becomes.
+  const speedTypes = ['Tempo', 'Threshold', 'RacePace', 'ClosePace', 'SpeedRoad', 'SpeedTrack', 'Fartlek', 'TimeTrial', 'Intervals'];
   const trailTypes = ['Trail', 'Hills'];
 
   if (easyTypes.includes(a) && easyTypes.includes(b)) return true;
