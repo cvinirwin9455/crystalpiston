@@ -128,6 +128,10 @@ export default function AdminPage() {
   const [editedWorkouts, setEditedWorkouts] = useState<Record<string, { type: string; trainingType: string; miles: string; title: string; description: string; paceTarget: string; location: string; coachNotes: string; day?: string }>>({});
   // Which workout's "move to another day" picker is open in Edit Week (null = none).
   const [movingWorkoutId, setMovingWorkoutId] = useState<string | null>(null);
+  // Edit Week: workouts the coach has added but not saved yet (they live in the browser until
+  // "Save Changes"), and existing workouts marked for removal (also applied on save).
+  const [addedWorkouts, setAddedWorkouts] = useState<{ id: string; day: string }[]>([]);
+  const [removedWorkoutIds, setRemovedWorkoutIds] = useState<string[]>([]);
   const [editDistanceUnits, setEditDistanceUnits] = useState<Record<string, "mi" | "km">>({});
   const [editCrossTrainingStructures, setEditCrossTrainingStructures] = useState<Record<string, CrossTrainingStructure>>({});
   const [editRunStructures, setEditRunStructures] = useState<Record<string, WorkoutStructure>>({});
@@ -3091,6 +3095,8 @@ export default function AdminPage() {
     const crossStructEdits: Record<string, CrossTrainingStructure> = {};
     const runStructEdits: Record<string, WorkoutStructure> = {};
     setMovingWorkoutId(null);
+    setAddedWorkouts([]);
+    setRemovedWorkoutIds([]);
     for (const w of selectedWeek.workouts) {
       workoutEdits[w.id] = {
         day: w.day,
@@ -3121,6 +3127,31 @@ export default function AdminPage() {
     setEditingWeek(true);
   };
 
+  // Edit Week: add a blank workout card to a day. Nothing is saved (and nothing changes for the
+  // client) until the coach clicks "Save Changes". Cancel throws it away.
+  const addWorkoutRow = (day: string) => {
+    const id = `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setAddedWorkouts(prev => [...prev, { id, day }]);
+    setEditedWorkouts(prev => ({ ...prev, [id]: { day, type: '', trainingType: '', miles: '', title: '', description: '', paceTarget: '', location: '', coachNotes: '' } }));
+    setEditDistanceUnits(prev => ({ ...prev, [id]: adminDistanceUnit === 'km' ? 'km' : 'mi' }));
+  };
+  const discardAddedRow = (id: string) => {
+    setAddedWorkouts(prev => prev.filter(a => a.id !== id));
+    setEditedWorkouts(prev => { const next = { ...prev }; delete next[id]; return next; });
+    setEditCrossTrainingStructures(prev => { const next = { ...prev }; delete next[id]; return next; });
+    setEditRunStructures(prev => { const next = { ...prev }; delete next[id]; return next; });
+  };
+  // Why can't this workout be removed? null = it can. Same protections as moving it: a workout
+  // matched to a Strava activity or sitting on an in-person session day is left alone.
+  const workoutRemoveLockedReason = (w: { day: string; stravaSynced?: boolean }): string | null => {
+    if (w.stravaSynced) return 'Matched to a Strava activity, so it can\u2019t be removed.';
+    if (adminDayHasScheduledSession(w.day)) return 'In-person session day. Reschedule the session from the Sessions tab instead.';
+    return null;
+  };
+  // Mark an existing workout for removal (or undo that). The delete happens on "Save Changes".
+  const toggleRemoveWorkout = (id: string) => {
+    setRemovedWorkoutIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
   const updateEditedWorkout = (workoutId: string, field: string, value: string) => {
     setEditedWorkouts(prev => ({
       ...prev,
@@ -3133,6 +3164,7 @@ export default function AdminPage() {
     if (!selectedWeek) return;
     // Validate miles for run/walk types
     for (const w of selectedWeek.workouts) {
+      if (removedWorkoutIds.includes(w.id)) continue;
       const edited = editedWorkouts[w.id];
       if (!edited) continue;
       if ((edited.type === 'run' || edited.type === 'walk') && edited.miles && !/^\d+(\.\d{1,2})?$/.test(edited.miles)) {
@@ -3141,6 +3173,26 @@ export default function AdminPage() {
       }
       if (edited.type === 'swimming' && (!edited.trainingType || !edited.miles || Number(edited.miles) <= 0)) {
         alert(`${w.day}: Swimming requires a subtype and a distance in meters.`);
+        return;
+      }
+    }
+    for (const a of addedWorkouts) {
+      const edited = editedWorkouts[a.id];
+      const addedDay = edited?.day || a.day;
+      if (!edited || !edited.type) {
+        alert(`${addedDay}: Choose a workout type for the workout you added, or click Discard on it.`);
+        return;
+      }
+      if ((edited.type === 'run' || edited.type === 'walk') && !edited.trainingType) {
+        alert(`${addedDay}: ${edited.type === 'run' ? 'Run' : 'Walk'} type requires a subtype to be selected.`);
+        return;
+      }
+      if ((edited.type === 'run' || edited.type === 'walk') && edited.miles && !/^\d+(\.\d{1,2})?$/.test(edited.miles)) {
+        alert(`${addedDay}: Distance must be a number with up to 2 decimal places (e.g. 4.34).`);
+        return;
+      }
+      if (edited.type === 'swimming' && (!edited.trainingType || !edited.miles || Number(edited.miles) <= 0)) {
+        alert(`${addedDay}: Swimming requires a subtype and a distance in meters.`);
         return;
       }
     }
@@ -3159,6 +3211,7 @@ export default function AdminPage() {
 
       // Update each workout
       const promises = selectedWeek.workouts.map((w) => {
+        if (removedWorkoutIds.includes(w.id)) return Promise.resolve();
         const edited = editedWorkouts[w.id];
         if (!edited) return Promise.resolve();
         const crossStruct = editCrossTrainingStructures[w.id] || null;
@@ -3189,6 +3242,45 @@ export default function AdminPage() {
         const errorData = await failedResponse.json().catch(() => ({}));
         throw new Error(errorData.error || 'One of the workouts could not be saved.');
       }
+      // Remove the workouts the coach marked for removal.
+      if (removedWorkoutIds.length > 0) {
+        const deleteResponses = await Promise.all(removedWorkoutIds.map((id) => fetch(`/api/workouts/${id}`, { method: 'DELETE' })));
+        if (deleteResponses.some((response) => !response.ok)) {
+          throw new Error('A workout could not be removed. Please try again.');
+        }
+      }
+      // Create the workouts the coach added.
+      if (addedWorkouts.length > 0) {
+        const createResponses = await Promise.all(addedWorkouts.map((a, idx) => {
+          const edited = editedWorkouts[a.id];
+          const crossStruct = editCrossTrainingStructures[a.id] || null;
+          const runStruct = editRunStructures[a.id] || null;
+          return fetch('/api/workouts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              weekId: selectedWeek.weekId,
+              day: edited.day || a.day,
+              type: edited.type,
+              trainingType: edited.type === 'rest' ? 'Rest' : edited.trainingType,
+              miles: edited.miles || null,
+              title: edited.title || null,
+              description: edited.description || null,
+              paceTarget: edited.paceTarget || null,
+              location: edited.location || null,
+              coachNotes: edited.coachNotes || null,
+              distanceUnit: editDistanceUnits[a.id] || 'mi',
+              structure: (edited.type === 'cross' || edited.type === 'strength' || edited.type === 'hiit' || edited.type === 'stretching') && crossStruct ? crossStruct : edited.type === 'run' && runStruct ? runStruct : undefined,
+              sortOrder: 99 + idx,
+            }),
+          });
+        }));
+        const failedCreate = createResponses.find((response) => !response.ok);
+        if (failedCreate) {
+          const errorData = await failedCreate.json().catch(() => ({}));
+          throw new Error(errorData.error || 'A new workout could not be saved.');
+        }
+      }
 
       // Refresh weeks and exit edit mode
       const client = clients.find(c => c.id === selectedClient);
@@ -3199,6 +3291,8 @@ export default function AdminPage() {
       setEditedWorkouts({});
       setEditCrossTrainingStructures({});
       setEditRunStructures({});
+      setAddedWorkouts([]);
+      setRemovedWorkoutIds([]);
     } catch (err) {
       console.error('Failed to save week edits:', err);
       alert(err instanceof Error ? err.message : 'The week changes could not be saved. Please try again.');
@@ -4141,7 +4235,13 @@ export default function AdminPage() {
                     <button onClick={() => { const allDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']; const newState: Record<string,boolean> = {}; allDays.forEach(d => newState[d] = false); setAdminExpandedDays(newState); }} className="text-gray-400 hover:text-white text-xs">Collapse All</button>
                   </div>
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
-                    const allDayWorkouts = selectedWeek?.workouts.filter(w => effectiveDay(w) === day) || [];
+                    // Blank cards the coach has added to this day in Edit Week (not saved yet).
+                    const addedRowsForDay: any[] = editingWeek
+                      ? addedWorkouts
+                          .filter(a => (editedWorkouts[a.id]?.day || a.day) === day)
+                          .map(a => ({ id: a.id, day, type: '', trainingType: '', title: '', miles: null, distanceUnit: editDistanceUnits[a.id] || 'mi', description: '', completed: false, isNew: true }))
+                      : [];
+                    const allDayWorkouts: any[] = [...(selectedWeek?.workouts.filter(w => effectiveDay(w) === day) || []), ...addedRowsForDay];
                     const dayClientWorkouts = (selectedWeek?.clientWorkouts || []).filter(cw => cw.day === day);
                     // A day can end up with a leftover 'rest' row alongside a real workout when a
                     // client moves a workout onto a rest day (the move only changes the workout's
@@ -4223,7 +4323,13 @@ export default function AdminPage() {
                         )}
                         {dayWorkouts.map((w, wi) => (
                     <div key={w.id} data-workout-card className="bg-primary/30 border border-white/5 rounded-xl p-4">
-                      {(!editingWeek || w.completed) ? (
+                      {editingWeek && removedWorkoutIds.includes(w.id) ? (
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                          <span className="text-gray-400 text-sm line-through">{w.day} · {w.title || getTypeLabel(w.type)}</span>
+                          <span className="text-yellow-300 text-xs">Will be removed when you click Save Changes</span>
+                          <button type="button" onClick={() => toggleRemoveWorkout(w.id)} className="text-xs text-accent underline">Undo</button>
+                        </div>
+                      ) : (!editingWeek || w.completed) ? (
                         <>
                           <div className="flex items-center gap-4">
                             <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${w.status === "complete" ? "bg-green-500 border-green-500" : w.status === "partial" ? "bg-yellow-500 border-yellow-500" : w.status === "skipped" ? "bg-red-500 border-red-500" : w.completed ? "bg-green-500 border-green-500" : "border-gray-500"}`}>
@@ -4321,13 +4427,14 @@ export default function AdminPage() {
                             const shownDay = editedWorkouts[w.id]?.day || w.day;
                             const movedFrom = shownDay !== w.day ? w.day : null;
                             // Where it was saved is what the server checks, so judge the move from the SAVED day.
-                            const lockedReason = workoutMoveLockedReason(w);
+                            // A card that has not been saved yet has no Strava match or session to protect.
+                            const lockedReason = (w as any).isNew ? null : workoutMoveLockedReason(w);
                             const pickerOpen = movingWorkoutId === w.id;
                             return (
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap">
                                   {/* Desktop: drag this grip onto another day. Phones/keyboards: use the button. */}
-                                  <DragHandle workoutId={w.id} workoutType="programmed" day={shownDay} title={w.title || w.trainingType || w.type} disabled={!!lockedReason} />
+                                  {!(w as any).isNew && <DragHandle workoutId={w.id} workoutType="programmed" day={shownDay} title={w.title || w.trainingType || w.type} disabled={!!lockedReason} />}
                                   <button
                                     type="button"
                                     onClick={() => !lockedReason && setMovingWorkoutId(pickerOpen ? null : w.id)}
@@ -4372,7 +4479,18 @@ export default function AdminPage() {
                           })()}
                           <div className="flex items-center gap-3">
                             <span className="text-white font-heading text-sm uppercase w-24">{editedWorkouts[w.id]?.day || w.day}</span>
+                            {(w as any).isNew && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-500/20 text-green-400">New</span>}
+                            <button
+                              type="button"
+                              onClick={() => ((w as any).isNew ? discardAddedRow(w.id) : toggleRemoveWorkout(w.id))}
+                              disabled={!(w as any).isNew && !!workoutRemoveLockedReason(w)}
+                              className="order-last ml-auto text-xs text-red-400 hover:text-red-300 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-red-400"
+                              title={(w as any).isNew ? 'Discard this new workout' : (workoutRemoveLockedReason(w) || 'Remove this workout (applied when you click Save Changes)')}
+                            >
+                              {(w as any).isNew ? 'Discard' : 'Remove'}
+                            </button>
                             <select value={editedWorkouts[w.id]?.type || w.type} onChange={(e) => { const newType = e.target.value; updateEditedWorkout(w.id, 'type', newType); if (newType === 'rest') { updateEditedWorkout(w.id, 'trainingType', 'Rest'); updateEditedWorkout(w.id, 'miles', ''); updateEditedWorkout(w.id, 'title', ''); updateEditedWorkout(w.id, 'description', ''); updateEditedWorkout(w.id, 'paceTarget', ''); } else if (newType !== 'run' && newType !== 'walk') { updateEditedWorkout(w.id, 'trainingType', ''); updateEditedWorkout(w.id, 'miles', ''); updateEditedWorkout(w.id, 'title', ''); updateEditedWorkout(w.id, 'description', ''); updateEditedWorkout(w.id, 'paceTarget', ''); } else { updateEditedWorkout(w.id, 'trainingType', ''); updateEditedWorkout(w.id, 'title', ''); updateEditedWorkout(w.id, 'description', ''); updateEditedWorkout(w.id, 'paceTarget', ''); updateEditedWorkout(w.id, 'miles', ''); } }} className="bg-primary/50 border border-white/10 rounded px-2 py-1 text-white text-xs focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent">
+                              {!(editedWorkouts[w.id]?.type || w.type) && <option value="" disabled>Select type *</option>}
                               {workoutTypeOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
                             </select>
                             {(editedWorkouts[w.id]?.type || w.type) === "run" && (
@@ -4549,7 +4667,7 @@ export default function AdminPage() {
                         )}
                         {/* Add workout to day button (edit mode) */}
                         {editingWeek && (
-                          <button onClick={async () => { if (!selectedWeek) return; const client = clients.find(c => c.id === selectedClient); if (!client?.clientId) return; const res = await fetch('/api/workouts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weekId: selectedWeek.weekId, day, type: 'rest', trainingType: 'Rest', title: '', miles: null, description: '', paceTarget: '', location: '', coachNotes: '', sortOrder: 99 }) }); if (res.ok) { setEditingWeek(false); setEditedWorkouts({}); await fetchWeeks(client.clientId); setTimeout(() => enterEditMode(), 100); } }} className="w-full border border-dashed border-accent/30 rounded-xl py-2 text-accent hover:text-white hover:border-accent/50 text-xs transition-colors flex items-center justify-center gap-1.5 mt-2">
+                          <button type="button" onClick={() => addWorkoutRow(day)} className="w-full border border-dashed border-accent/30 rounded-xl py-2 text-accent hover:text-white hover:border-accent/50 text-xs transition-colors flex items-center justify-center gap-1.5 mt-2">
                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                             Add workout to {day}
                           </button>

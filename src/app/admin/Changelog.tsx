@@ -3,12 +3,15 @@
 import { useState, useEffect } from "react";
 
 // Last time the changelog was updated — used for "new updates" badge
-export const CHANGELOG_LAST_UPDATED = "2026-12-26T20:31:00Z";
+export const CHANGELOG_LAST_UPDATED = "2026-12-26T20:45:00Z";
 
 const updates = [
   {
     date: "December 26, 2026",
     items: [
+      { area: "Admin", text: "Fixed: 'Add workout to <day>' in Edit Week now works. Before, clicking it on a day that already had a workout appeared to do nothing (it quietly added a hidden rest entry), and on a rest day it just added another Rest. So adding a double workout, such as a run plus a video workout, replaced the existing workout instead. Now a new blank workout card appears on that day, you choose its type and fill it in, and it is saved when you click Save Changes. Discard throws it away, and the new card can be moved to a different day before you save. Nothing reaches your client until you save." },
+      { area: "Admin", text: "NEW: Each workout in Edit Week has a Remove button. The workout is crossed out and removed when you click Save Changes, and Undo brings it back. Workouts that are already completed, matched to a Strava activity, or on an in-person session day cannot be removed here." },
+      { area: "Admin", text: "Fixed: Adding a workout in Edit Week no longer discards other changes you had made but not yet saved." },
       { area: "Client", text: "Fixed: A Strava run that the app thought might be your planned workout showed the run's name on the workout but none of its data, and there was no way to confirm it, so you had to type your distance and pace by hand. Now the run appears under the workout with a 'Yes, this is the same workout' button and shows its distance, and the workout is only marked as synced once the match is confirmed." },
       { area: "Client", text: "Improved: For workouts with timed intervals (for example 4 x 4 minutes), a Strava run at least as long as the planned minimum distance now completes the workout automatically with your distance, pace and heart rate, when it is the only run planned that day. Runs flagged as a Workout on Strava are recognised as speed sessions." },
       { area: "Admin", text: "Fixed: Your clients' Strava runs for timed-interval workouts now sync their distance, pace and heart rate onto the planned workout instead of leaving it empty with only the run's name." },

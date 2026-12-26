@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { hasCoachAccess } from '@/lib/roles'
+import { normalizeWorkoutDistance } from '@/lib/workout-distance'
 
 // POST /api/workouts - Create a workout
 export async function POST(request: Request) {
@@ -29,21 +30,30 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json()
-  const { weekId, day, type, trainingType, title, miles, description, paceTarget, location, coachNotes, sortOrder } = body
+  const { weekId, day, type, trainingType, title, miles, description, paceTarget, location, coachNotes, sortOrder, distanceUnit, structure } = body
 
   if (!weekId || !day) {
     return NextResponse.json({ error: 'weekId and day are required' }, { status: 400 })
   }
 
+  // Same distance rules as saving a week: a rest day never keeps a distance or structure,
+  // swim distances are stored in metres, and a bad distance is rejected.
+  const workoutType = type || 'run'
+  const normalized = normalizeWorkoutDistance({ type: workoutType, miles, distanceUnit, structure })
+  if (normalized.error) {
+    return NextResponse.json({ error: `This workout ${normalized.error}. Correct the distance and try again.` }, { status: 400 })
+  }
   const { data: workout, error } = await adminClient
     .from('workouts')
     .insert({
       week_id: weekId,
       day,
-      type: type || 'run',
+      type: workoutType,
       training_type: trainingType || null,
       title: title || null,
-      miles: miles ? parseFloat(miles) : null,
+      miles: normalized.miles,
+      distance_unit: normalized.distanceUnit,
+      structure: normalized.structure,
       description: description || null,
       pace_target: paceTarget || null,
       location: location || null,
